@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Googleカレンダー → desknet's 変換</title>
+<meta name="claude:search" content="Googleカレンダーから書き出したicsファイル（またはzip）を読み込み、desknet's NEOのスケジュールCSVインポート用にシフトJISのCSVへ変換するツール。期間とカレンダーを選び、desknet'sの項目の順番に合わせて列を並べ、プレビューを確認してダウンロードできる。繰り返し予定や終日予定にも対応した、カレンダー移行・グループウェア移行用の変換ページ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--sub:light-dark(#5b5f6b,#a3a7b8);--line:light-dark(#dfe1e7,#2a2d40);--panel:light-dark(#f3f4f8,#161828);--acc:light-dark(#1d2bd8,#8c96ff);--accink:light-dark(#ffffff,#0d0e18);--warn:light-dark(#a3330b,#ff9b78)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:0 18px 64px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 8px;font-weight:700}
+h2{font-size:21px;margin:0 0 12px;line-height:1.3}
+p{margin:0 0 10px}small,.note{color:var(--sub);font-size:13.5px}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:var(--accink);font-weight:500;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px 10px;min-height:44px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{white-space:nowrap;background:var(--panel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--acc);color:var(--accink);padding:34px 0 30px;margin-bottom:28px}
+header .in{max-width:1100px;margin:0 auto;padding:0 18px}
+header p{opacity:.9;max-width:62ch}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
+.flow li{background:color-mix(in srgb,var(--accink) 16%,transparent);border-radius:999px;padding:4px 14px;font-size:14px}
+</style>
+<header><div class="in">
+<h1>Googleカレンダー → desknet's 変換</h1>
+<p>Googleカレンダーから書き出したファイルを、desknet's NEOのスケジュール「CSVファイルからインポート」で読める形（シフトJIS・カンマ区切り）に整えます。ファイルはこのブラウザの中だけで処理され、どこにも送られません。</p>
+<ol class="flow"><li>① Googleから書き出す</li><li>② ここで変換</li><li>③ desknet'sで読み込む</li></ol>
+</div></header>
+<main>
+
+<style>
+.step{border-top:1px solid var(--line);padding:26px 0}
+.step:first-of-type{border-top:0;padding-top:0}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.how div{background:var(--panel);border-radius:10px;padding:16px 18px}
+.how ol{margin:6px 0 0;padding-left:1.3em}
+.how h3{margin:0;font-size:16px}
+</style>
+<section class="step" id="s1">
+<h2>① Googleカレンダーから書き出す（パソコンのブラウザで）</h2>
+<div class="how">
+<div><h3>自分のカレンダーをまとめて書き出す</h3>
+<ol><li><a href="https://calendar.google.com/calendar/r/settings/export">Googleカレンダーの「インポート/エクスポート」設定</a>を開く（右上の歯車 →「設定」→ 左の「インポート/エクスポート」）</li>
+<li>「エクスポート」の<b>エクスポート</b>ボタンを押す</li>
+<li>zipファイルがダウンロードされる（カレンダーごとの .ics が入っています）。zipのままで読み込めます</li></ol></div>
+<div><h3>1つのカレンダーだけ書き出す</h3>
+<ol><li>設定の左側「マイカレンダーの設定」で対象のカレンダーを選ぶ</li>
+<li>「カレンダーの設定」の中の<b>カレンダーをエクスポート</b>を押す</li>
+<li>zip（中身は .ics 1つ）がダウンロードされる</li></ol>
+<p class="note">スマホのアプリからは書き出せません。共有されているだけの他人のカレンダーは、まとめて書き出しには含まれません。</p></div>
+</div>
+</section>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;background:var(--panel)}
+.drop.on{border-color:var(--acc)}
+.cals{display:grid;gap:6px;margin-top:14px}
+.cals label{display:flex;gap:10px;align-items:center;background:var(--panel);padding:8px 12px;border-radius:8px}
+.cals input{min-height:auto;width:20px;height:20px}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-top:16px}
+.row label{display:grid;gap:4px;font-size:14px}
+.chk{display:flex!important;align-items:center;gap:8px}
+.chk input{min-height:auto;width:20px;height:20px}
+</style>
+<section class="step" id="s2">
+<h2>② ファイルを読み込んで期間を選ぶ</h2>
+<div class="drop" id="drop">
+<p>ここに zip または .ics ファイルをドロップ</p>
+<input type="file" id="file" accept=".ics,.zip" multiple>
+</div>
+<p id="fileMsg" class="note"></p>
+<div class="cals" id="cals"></div>
+<div class="row">
+<label>開始日（この日以降）<input type="date" id="from"></label>
+<label>終了日（この日まで）<input type="date" id="to"></label>
+<label>タイムゾーン<select id="tz"><option value="Asia/Tokyo">日本時間（Asia/Tokyo）</option></select></label>
+</div>
+<div class="row">
+<label class="chk"><input type="checkbox" id="nl" checked>説明文の改行をスペースに置き換える</label>
+<label class="chk"><input type="checkbox" id="hdr">1行目に見出しを付ける（付けた場合はdesknet'sで「先頭行は無視する」にチェック）</label>
+<label class="chk"><input type="checkbox" id="locInDesc" checked>説明に場所を書き添える</label>
+</div>
+<p class="note">繰り返し予定は、選んだ期間の中で1回ずつの予定に展開します。期間を広く取りすぎると件数が増えるので、まずは数か月で試すのがおすすめです。</p>
+</section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;min-height:330px;line-height:1.5}
+.map{display:grid;gap:6px}
+.map div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:8px;align-items:center;background:var(--panel);padding:6px 10px;border-radius:8px}
+.map b{font-weight:500;font-size:14px}
+.map input,.map select{min-height:38px;padding:4px 8px;font-size:15px}
+</style>
+<section class="step" id="s3">
+<h2>③ desknet's の「項目の順番」に合わせる</h2>
+<div class="cols">
+<div>
+<p>desknet's のインポート画面にある「項目の順番」を、<b>上から順に1行ずつ</b>書いてください。下の初期値は一般的な並びの例です。実際の画面と違う所は直してください。</p>
+<p class="note">いちばん確実なのは、desknet'sで自分の予定を1件だけ「エクスポート」し、そのCSVの1行目（見出し）をここに丸ごと貼り付ける方法です。「ユーザー/組織システムID」「氏名/組織名」の2列は自動で取り除きます。</p>
+<textarea id="colText" spellcheck="false"></textarea>
+<button class="ghost" id="resetCols" type="button">初期値に戻す</button>
+</div>
+<div>
+<p>各列に入れる内容です。自動で割り当てたので、必要なら変えてください。</p>
+<div class="map" id="map"></div>
+<p class="note">「予定」「場所」がdesknet'sで選択式の場合、自由な文字は読み込めないことがあります。その場合は「--（未入力）」にして、名前や場所は別の列や説明に入れてください。</p>
+</div>
+</div>
+</section>
+
+<style>
+.out{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 14px}
+.stat{font-size:15px}
+.stat b{font-size:24px;color:var(--acc);margin-right:4px}
+#err{color:var(--warn)}
+.pv{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pv td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+</style>
+<section class="step" id="s4">
+<h2>④ 確認してCSVを保存する</h2>
+<div class="out">
+<span class="stat"><b id="count">0</b>件</span>
+<button id="dl" type="button" disabled>CSVを保存（シフトJIS）</button>
+<label class="chk"><input type="checkbox" id="utf8">UTF-8で保存する</label>
+</div>
+<p id="err"></p>
+<div class="pv"><table id="pv"></table></div>
+<p class="note">プレビューは先頭100件までです。</p>
+</section>
+
+<section class="step" id="s5">
+<h2>⑤ desknet's で読み込む</h2>
+<div class="how">
+<div><ol>
+<li>スケジュール →「機能管理」→「CSVファイルからインポート」を開く</li>
+<li>「項目の順番」が③で書いた順と同じか確認する</li>
+<li>「インポート対象」で予定を入れる人を選ぶ</li>
+<li>「ファイルを選択」で保存したCSVを選ぶ</li>
+<li>「先頭行は無視する」はチェックしない（②で見出しを付けた場合だけチェック）</li>
+<li>文字コードが「シフトJIS／カンマ」になっていることを確認して「インポート」</li>
+</ol></div>
+<div>
+<p><b>最初は少ない件数で試す</b>のが安全です。期間を1週間ほどに絞って変換し、正しく入るか確かめてから全期間を読み込んでください。</p>
+<p class="note">新規追加なので「ID」は0になります。同じファイルを2回読み込むと予定が二重に入ります。絵文字などシフトJISにない文字は「?」に置き換わります。夜0時ちょうどに終わる予定は、終了を前日の23:59にしています。</p>
+</div>
+</div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.2.0/encoding.min.js"></script>
+<script>
+/*CORE-START*/
+const CORE = (() => {
+  const pad = n => String(n).padStart(2, '0');
+  function unfold(text) {
+    return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n[ \t]/g, '');
+  }
+  function parseLine(line) {
+    let i = 0, inQ = false;
+    for (; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') inQ = !inQ;
+      else if (c === ':' && !inQ) break;
+    }
+    const head = line.slice(0, i), value = line.slice(i + 1);
+    const parts = head.split(';');
+    const name = parts.shift().toUpperCase();
+    const params = {};
+    for (const p of parts) {
+      const k = p.indexOf('=');
+      if (k > 0) params[p.slice(0, k).toUpperCase()] = p.slice(k + 1).replace(/^"|"$/g, '');
+    }
+    return { name, params, value };
+  }
+  function unescapeText(v) {
+    return v.replace(/\\([\\;,nN])/g, (m, c) => (c === 'n' || c === 'N') ? '\n' : c);
+  }
+  // ---- time zone helpers
+  const fmtCache = {};
+  function fmt(tz) {
+    if (!fmtCache[tz]) fmtCache[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return fmtCache[tz];
+  }
+  function validTz(tz) { try { fmt(tz); return true; } catch (e) { return false; } }
+  function zoned(ms, tz) {
+    const o = {};
+    for (const p of fmt(tz).formatToParts(new Date(ms))) o[p.type] = p.value;
+    return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, s: +o.second };
+  }
+  function offsetMin(ms, tz) {
+    const z = zoned(ms, tz);
+    return (Date.UTC(z.y, z.m - 1, z.d, z.h, z.mi, z.s) - Math.floor(ms / 1000) * 1000) / 60000;
+  }
+  function zonedToUtc(y, m, d, h, mi, s, tz) {
+    const guess = Date.UTC(y, m - 1, d, h, mi, s);
+    const o1 = offsetMin(guess, tz);
+    let t = guess - o1 * 60000;
+    const o2 = offsetMin(t, tz);
+    if (o2 !== o1) t = guess - o2 * 60000;
+    return t;
+  }
+  // ---- date helpers (calendar dates as {y,m,d})
+  const dnum = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000;
+  const fromDnum = n => { const t = new Date(n * 86400000); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; };
+  const dowOf = n => new Date(n * 86400000).getUTCDay();
+  const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  function parseDT(value, params, tz) {
+    const v = value.trim();
+    if ((params && params.VALUE === 'DATE') || /^\d{8}$/.test(v)) {
+      const y = +v.slice(0, 4), m = +v.slice(4, 6), d = +v.slice(6, 8);
+      return { allDay: true, n: dnum(y, m, d) };
+    }
+    const r = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+    if (!r) return null;
+    const [, y, m, d, h, mi, s = '0', z] = r;
+    if (z) return { allDay: false, ms: Date.UTC(+y, m - 1, +d, +h, +mi, +s) };
+    let zone = params && params.TZID ? params.TZID : tz;
+    if (!validTz(zone)) zone = tz;
+    return { allDay: false, ms: zonedToUtc(+y, +m, +d, +h, +mi, +s, zone) };
+  }
+  function parseDuration(v) {
+    const r = v.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!r) return 0;
+    const sign = r[1] === '-' ? -1 : 1;
+    return sign * ((+r[2] || 0) * 7 * 86400 + (+r[3] || 0) * 86400 + (+r[4] || 0) * 3600 + (+r[5] || 0) * 60 + (+r[6] || 0)) * 1000;
+  }
+  const keyOf = dt => dt.allDay ? 'D' + dt.n : 'T' + dt.ms;
+  // ---- parse a calendar file
+  function parseICS(text, tz) {
+    const lines = unfold(text).split('\n');
+    const cal = { name: '', events: [] };
+    let ev = null, depth = 0;
+    for (const raw of lines) {
+      if (!raw) continue;
+      const L = parseLine(raw);
+      if (L.name === 'BEGIN') {
+        if (L.value.toUpperCase() === 'VEVENT') { ev = { exdates: new Set(), summary: '', location: '', desc: '' }; depth = 0; }
+        else if (ev) depth++;
+        continue;
+      }
+      if (L.name === 'END') {
+        if (L.value.toUpperCase() === 'VEVENT' && ev) { if (ev.start) cal.events.push(ev); ev = null; }
+        else if (ev) depth--;
+        continue;
+      }
+      if (!ev) { if (L.name === 'X-WR-CALNAME') cal.name = unescapeText(L.value); continue; }
+      if (depth > 0) continue; // inside VALARM etc.
+      switch (L.name) {
+        case 'UID': ev.uid = L.value; break;
+        case 'SUMMARY': ev.summary = unescapeText(L.value); break;
+        case 'LOCATION': ev.location = unescapeText(L.value); break;
+        case 'DESCRIPTION': ev.desc = unescapeText(L.value); break;
+        case 'STATUS': ev.status = L.value.toUpperCase(); break;
+        case 'DTSTART': ev.start = parseDT(L.value, L.params, tz); break;
+        case 'DTEND': ev.end = parseDT(L.value, L.params, tz); break;
+        case 'DURATION': ev.duration = parseDuration(L.value); break;
+        case 'RRULE': ev.rrule = L.value; break;
+        case 'RECURRENCE-ID': ev.recId = parseDT(L.value, L.params, tz); break;
+        case 'EXDATE':
+          for (const x of L.value.split(',')) { const d = parseDT(x, L.params, tz); if (d) ev.exdates.add(keyOf(d)); }
+          break;
+      }
+    }
+    return cal;
+  }
+  function parseRule(s) {
+    const r = {};
+    for (const p of s.split(';')) { const [k, v] = p.split('='); if (k) r[k.toUpperCase()] = v; }
+    return r;
+  }
+  const DAYS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+  function nthWeekdays(y, m, spec) { // spec like "2TU", "-1FR", "MO"
+    const r = spec.match(/^([+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/);
+    if (!r) return [];
+    const wd = DAYS[r[2]], first = dnum(y, m, 1), last = dnum(y, m, daysIn(y, m));
+    const all = [];
+    for (let n = first; n <= last; n++) if (dowOf(n) === wd) all.push(n);
+    if (!r[1]) return all;
+    const k = +r[1];
+    const pick = k > 0 ? all[k - 1] : all[all.length + k];
+    return pick === undefined ? [] : [pick];
+  }
+  function monthDays(y, m, list) {
+    const dim = daysIn(y, m), out = [];
+    for (const x of list) { let d = +x; if (d < 0) d = dim + 1 + d; if (d >= 1 && d <= dim) out.push(dnum(y, m, d)); }
+    return out;
+  }
+  // returns array of start date numbers (calendar days in tz)
+  function expandDates(baseN, rule, untilFn, endN) {
+    const R = parseRule(rule);
+    const freq = R.FREQ, iv = Math.max(1, +R.INTERVAL || 1), count = R.COUNT ? +R.COUNT : Infinity;
+    const byday = R.BYDAY ? R.BYDAY.split(',') : null;
+    const bymd = R.BYMONTHDAY ? R.BYMONTHDAY.split(',') : null;
+    const bymonth = R.BYMONTH ? R.BYMONTH.split(',').map(Number) : null;
+    const base = fromDnum(baseN);
+    const out = []; let produced = 0;
+    for (let k = 0; k < 5000; k++) {
+      let cands = [];
+      if (freq === 'DAILY') cands = [baseN + k * iv];
+      else if (freq === 'WEEKLY') {
+        const wkst = DAYS[R.WKST || 'MO'];
+        const weekStart = baseN - ((dowOf(baseN) - wkst + 7) % 7) + k * iv * 7;
+        const wds = byday ? byday.map(x => DAYS[x.slice(-2)]) : [dowOf(baseN)];
+        cands = wds.map(w => weekStart + ((w - wkst + 7) % 7));
+      } else if (freq === 'MONTHLY') {
+        const mm = base.m - 1 + k * iv, y = base.y + Math.floor(mm / 12), m = mm % 12 + 1;
+        if (byday) for (const sp of byday) cands.push(...nthWeekdays(y, m, sp));
+        else cands = monthDays(y, m, bymd || [base.d]);
+        if (R.BYSETPOS && cands.length) { cands.sort((a, b) => a - b); const p = +R.BYSETPOS; const c = p > 0 ? cands[p - 1] : cands[cands.length + p]; cands = c === undefined ? [] : [c]; }
+      } else if (freq === 'YEARLY') {
+        const y = base.y + k * iv;
+        for (const m of (bymonth || [base.m])) {
+          if (byday) for (const sp of byday) cands.push(...nthWeekdays(y, m, sp));
+          else cands.push(...monthDays(y, m, bymd || [base.d]));
+        }
+      } else return [baseN];
+      cands = [...new Set(cands)].sort((a, b) => a - b);
+      let stop = false;
+      for (const n of cands) {
+        if (n < baseN) continue;
+        if (untilFn(n) || n > endN) { stop = true; break; }
+        out.push(n); produced++;
+        if (produced >= count) { stop = true; break; }
+      }
+      if (stop) break;
+    }
+    return out;
+  }
+  // build instances [{startMs|startN, ...}] within range
+  function instances(events, tz, fromN, toN) {
+    const overrides = new Map(); // uid -> Set(keys)
+    for (const e of events) if (e.recId && e.uid) { if (!overrides.has(e.uid)) overrides.set(e.uid, new Set()); overrides.get(e.uid).add(keyOf(e.recId)); }
+    const res = [];
+    for (const e of events) {
+      if (e.status === 'CANCELLED') continue;
+      const st = e.start;
+      let durMs = 0, durDays = 1;
+      if (st.allDay) {
+        if (e.end && e.end.allDay) durDays = Math.max(1, e.end.n - st.n);
+        else if (e.duration) durDays = Math.max(1, Math.round(e.duration / 86400000));
+      } else {
+        if (e.end && !e.end.allDay) durMs = Math.max(0, e.end.ms - st.ms);
+        else if (e.duration) durMs = Math.max(0, e.duration);
+      }
+      let starts;
+      if (e.rrule && !e.recId) {
+        const R = parseRule(e.rrule);
+        let untilFn = () => false;
+        if (R.UNTIL) {
+          const u = parseDT(R.UNTIL, {}, tz);
+          if (u) untilFn = u.allDay ? (n => n > u.n) : (n => {
+            if (st.allDay) { const z = zoned(u.ms, tz); return n > dnum(z.y, z.m, z.d); }
+            const t = zoned(st.ms, tz), f = fromDnum(n);
+            return zonedToUtc(f.y, f.m, f.d, t.h, t.mi, t.s, tz) > u.ms;
+          });
+        }
+        let baseN, tm = null;
+        if (st.allDay) baseN = st.n;
+        else { const z = zoned(st.ms, tz); baseN = dnum(z.y, z.m, z.d); tm = z; }
+        const dates = expandDates(baseN, e.rrule, untilFn, toN);
+        starts = dates.map(n => {
+          if (st.allDay) return { allDay: true, n };
+          const f = fromDnum(n);
+          return { allDay: false, ms: zonedToUtc(f.y, f.m, f.d, tm.h, tm.mi, tm.s, tz) };
+        });
+        const ov = overrides.get(e.uid);
+        starts = starts.filter(s => !e.exdates.has(keyOf(s)) && !(ov && ov.has(keyOf(s))));
+      } else starts = [st];
+      for (const s of starts) {
+        let sN, eN, sT = '', eT = '';
+        if (s.allDay) { sN = s.n; eN = s.n + durDays - 1; }
+        else {
+          const a = zoned(s.ms, tz), b = zoned(s.ms + durMs, tz);
+          sN = dnum(a.y, a.m, a.d); eN = dnum(b.y, b.m, b.d);
+          sT = pad(a.h) + ':' + pad(a.mi); eT = pad(b.h) + ':' + pad(b.mi);
+          if (durMs > 0 && b.h === 0 && b.mi === 0 && eN > sN) { eN -= 1; eT = '23:59'; }
+        }
+        if (eN < fromN || sN > toN) continue;
+        res.push({ sN, eN, sT, eT, allDay: s.allDay, summary: e.summary, location: e.location, desc: e.desc });
+      }
+    }
+    res.sort((a, b) => a.sN - b.sN || a.sT.localeCompare(b.sT));
+    return res;
+  }
+  const dstr = n => { const f = fromDnum(n); return f.y + '/' + pad(f.m) + '/' + pad(f.d); };
+  return { parseICS, instances, dnum, dstr, validTz };
+})();
+/*CORE-END*/
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEFAULT_COLS = ['ID','開始日','開始時刻','終了日','終了時刻','予定','タイトル','場所','内容','情報公開レベル','外出区分','重要度','予約種別','フラグ','アイコン番号','承認依頼','通知の方法：メール','通知の方法：伝言','所有者ID'];
+const SRC = [['blank','空欄'],['id0','0（新規追加）'],['sd','開始日'],['st','開始時刻'],['ed','終了日'],['et','終了時刻'],['title','予定の名前'],['loc','場所'],['desc','説明'],['dash','--（未入力）'],['fixed','固定値']];
+const cals = []; // {name, events, on}
+let rows = [], header = [], mapState = {};
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
+
+// dates default
+const today = new Date();
+const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+$('from').value = iso(new Date(today.getFullYear(), today.getMonth(), 1));
+$('to').value = iso(new Date(today.getFullYear() + 1, today.getMonth(), 0));
+
+function parseCols(text) {
+  let list;
+  const t = text.trim();
+  if (!t.includes('\n') && t.includes(',')) list = t.split(',');
+  else list = t.split('\n');
+  list = list.map(s => s.trim().replace(/^"|"$/g, '').trim()).filter(Boolean);
+  return list.filter(s => !/システムID/.test(s) || /所有者/.test(s)).filter(s => !/^氏名/.test(s));
+}
+function autoSrc(name, cols) {
+  const hasTitle = cols.some(c => /タイトル|件名/.test(c));
+  if (/^ID$/i.test(name)) return 'id0';
+  if (/開始日/.test(name)) return 'sd';
+  if (/開始時刻/.test(name)) return 'st';
+  if (/終了日/.test(name)) return 'ed';
+  if (/終了時刻/.test(name)) return 'et';
+  if (/タイトル|件名/.test(name)) return 'title';
+  if (/^予定$/.test(name)) return hasTitle ? 'dash' : 'title';
+  if (/場所/.test(name)) return 'loc';
+  if (/内容|メモ|詳細|本文|説明/.test(name)) return 'desc';
+  return 'blank';
+}
+function buildMap() {
+  const cols = parseCols($('colText').value);
+  header = cols;
+  const saved = store.get('dnMap') || {};
+  $('map').innerHTML = cols.map((c, i) => {
+    const st = mapState[c] || saved[c] || { src: autoSrc(c, cols), val: '' };
+    mapState[c] = st;
+    const opts = SRC.map(([k, l]) => `<option value="${k}"${k === st.src ? ' selected' : ''}>${l}</option>`).join('');
+    return `<div><b></b><select id="m${i}" data-c="${i}">${opts}</select><input id="v${i}" data-c="${i}" placeholder="固定値" ${st.src === 'fixed' ? '' : 'hidden'}></div>`;
+  }).join('');
+  cols.forEach((c, i) => { $('map').children[i].querySelector('b').textContent = c; $('v' + i).value = mapState[c].val || ''; });
+  render();
+}
+$('map').addEventListener('input', e => {
+  const i = +e.target.dataset.c, c = header[i];
+  if (e.target.tagName === 'SELECT') { mapState[c].src = e.target.value; $('v' + i).hidden = e.target.value !== 'fixed'; }
+  else mapState[c].val = e.target.value;
+  store.set('dnMap', mapState); render();
+});
+$('colText').value = (store.get('dnCols') || DEFAULT_COLS).join('\n');
+$('colText').addEventListener('input', () => { store.set('dnCols', parseCols($('colText').value)); buildMap(); });
+$('resetCols').addEventListener('click', () => { $('colText').value = DEFAULT_COLS.join('\n'); mapState = {}; store.set('dnMap', {}); store.set('dnCols', DEFAULT_COLS); buildMap(); });
+
+async function readFiles(files) {
+  const tz = $('tz').value; let msg = [];
+  for (const f of files) {
+    try {
+      if (/\.zip$/i.test(f.name)) {
+        if (!window.JSZip) { msg.push('zipを開く部品が読み込めませんでした。zipを展開して .ics を選んでください。'); continue; }
+        const z = await JSZip.loadAsync(f);
+        for (const name of Object.keys(z.files)) if (/\.ics$/i.test(name) && !z.files[name].dir) addCal(await z.files[name].async('string'), name, tz);
+      } else addCal(await f.text(), f.name, tz);
+    } catch (e) { msg.push(f.name + ' を読めませんでした'); }
+  }
+  $('fileMsg').textContent = msg.join(' ');
+  drawCals(); render();
+}
+function addCal(text, fname, tz) {
+  const c = CORE.parseICS(text, tz);
+  cals.push({ name: c.name || fname.replace(/^.*\//, '').replace(/\.ics$/i, ''), events: c.events, on: true });
+}
+function drawCals() {
+  $('cals').innerHTML = cals.map((c, i) => `<label><input type="checkbox" id="cal${i}" data-i="${i}" ${c.on ? 'checked' : ''}><span></span><small></small></label>`).join('');
+  cals.forEach((c, i) => { const l = $('cals').children[i]; l.querySelector('span').textContent = c.name; l.querySelector('small').textContent = c.events.length + '件の予定データ'; });
+}
+$('cals').addEventListener('change', e => { const i = e.target.dataset.i; if (i !== undefined) { cals[i].on = e.target.checked; render(); } });
+$('file').addEventListener('change', e => readFiles([...e.target.files]));
+const drop = $('drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); readFiles([...e.dataTransfer.files]); });
+for (const id of ['from','to','nl','hdr','locInDesc']) $(id).addEventListener('change', render);
+
+function cellFor(src, val, r) {
+  const nl = $('nl').checked;
+  let desc = r.desc || '';
+  if ($('locInDesc').checked && r.location) desc = desc ? desc + '\n場所：' + r.location : '場所：' + r.location;
+  const clean = s => nl ? s.replace(/\s*\n\s*/g, ' ').trim() : s;
+  switch (src) {
+    case 'id0': return '0';
+    case 'sd': return CORE.dstr(r.sN);
+    case 'st': return r.sT;
+    case 'ed': return CORE.dstr(r.eN);
+    case 'et': return r.eT;
+    case 'title': return clean(r.summary || '（無題）');
+    case 'loc': return clean(r.location || '');
+    case 'desc': return clean(desc);
+    case 'dash': return '--';
+    case 'fixed': return val || '';
+    default: return '';
+  }
+}
+function render() {
+  $('err').textContent = '';
+  const f = $('from').value.split('-').map(Number), t = $('to').value.split('-').map(Number);
+  if (f.length < 3 || t.length < 3) { $('err').textContent = '開始日と終了日を入れてください。'; return; }
+  const fromN = CORE.dnum(f[0], f[1], f[2]), toN = CORE.dnum(t[0], t[1], t[2]);
+  if (toN < fromN) { $('err').textContent = '終了日が開始日より前になっています。'; }
+  const evs = cals.filter(c => c.on).flatMap(c => c.events);
+  const inst = toN >= fromN ? CORE.instances(evs, $('tz').value, fromN, toN) : [];
+  rows = inst.map(r => header.map(c => cellFor(mapState[c].src, mapState[c].val, r)));
+  $('count').textContent = rows.length.toLocaleString();
+  $('dl').disabled = !rows.length || !header.length;
+  const pv = $('pv'); pv.textContent = '';
+  if (!header.length) return;
+  const tr = pv.insertRow(); header.forEach(h => { const th = document.createElement('th'); th.textContent = h; tr.appendChild(th); });
+  for (const r of rows.slice(0, 100)) { const row = pv.insertRow(); r.forEach(v => { const td = row.insertCell(); td.textContent = v; td.title = v; }); }
+  if (!cals.length) $('err').textContent = '';
+}
+function toCSV() {
+  const q = v => { const s = String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [];
+  if ($('hdr').checked) lines.push(header.map(q).join(','));
+  for (const r of rows) lines.push(r.map(q).join(','));
+  return lines.join('\r\n') + '\r\n';
+}
+let dlNs = null;
+(async () => { try { dlNs = await window.claude?.use?.('downloads'); } catch (e) { dlNs = null; } })();
+$('dl').addEventListener('click', async () => {
+  const text = toCSV();
+  let data;
+  if ($('utf8').checked) data = text;
+  else if (window.Encoding) data = new Uint8Array(Encoding.convert(Encoding.stringToCode(text), { to: 'SJIS', from: 'UNICODE' }));
+  else { $('err').textContent = 'シフトJISに変換する部品が読み込めませんでした。通信状態を確認して再読み込みしてください。'; return; }
+  const name = 'desknets_schedule_' + $('from').value.replace(/-/g, '') + '-' + $('to').value.replace(/-/g, '') + '.csv';
+  if (!dlNs) {
+    try {
+      const blob = new Blob([data], { type: 'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      $('err').textContent = '保存できない場合は、このページをclaude.aiの画面で開いてください。';
+    } catch (e) { $('err').textContent = 'この画面では保存できません。claude.aiの画面でページを開いてください。'; }
+    return;
+  }
+  try { await dlNs.save({ filename: name, data }); $('err').textContent = ''; }
+  catch (e) { if (e && e.code !== 'declined') $('err').textContent = '保存できませんでした（' + (e && e.code || 'error') + '）。'; }
+});
+buildMap();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#from,#to,#tz,#nl,#hdr,#locInDesc,#utf8,#colText').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
